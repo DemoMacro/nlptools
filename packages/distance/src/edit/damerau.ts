@@ -11,6 +11,11 @@
 
 import { normalize } from "../utils";
 
+// String indexing already gives one code point per position unless a surrogate pair occurs.
+function symbols(text: string): string | number[] {
+  return /[\u{10000}-\u{10ffff}]/u.test(text) ? Array.from(text, (c) => c.codePointAt(0)!) : text;
+}
+
 /**
  * Compute the Damerau-Levenshtein distance between two strings.
  *
@@ -23,6 +28,10 @@ import { normalize } from "../utils";
  * @returns Edit distance (non-negative integer)
  */
 export function damerauLevenshtein(a: string, b: string): number {
+  return distance(symbols(a), symbols(b));
+}
+
+function distance(a: string | number[], b: string | number[]): number {
   const aLen = a.length;
   const bLen = b.length;
 
@@ -48,16 +57,17 @@ export function damerauLevenshtein(a: string, b: string): number {
 
   // Track last row where each character was seen in a
   const lastSeen = new Uint32Array(128);
+  let nonAscii: Map<number, number> | undefined;
 
   for (let i = 0; i < aLen; i++) {
     let db = 0;
-    const aChar = a.charCodeAt(i);
+    const aChar = typeof a === "string" ? a.charCodeAt(i) : a[i];
     const i1 = i + 1; // 1-based
 
     for (let j = 0; j < bLen; j++) {
       const j1 = j + 1; // 1-based
-      const bChar = b.charCodeAt(j);
-      const last = bChar < 128 ? lastSeen[bChar] : 0;
+      const bChar = typeof b === "string" ? b.charCodeAt(j) : b[j];
+      const last = bChar < 128 ? lastSeen[bChar] : (nonAscii?.get(bChar) ?? 0);
 
       const subCost = aChar === bChar ? 0 : 1;
       const base = (i1 + 1) * w + j1 + 1;
@@ -75,7 +85,12 @@ export function damerauLevenshtein(a: string, b: string): number {
       }
     }
 
-    if (aChar < 128) lastSeen[aChar] = i1;
+    if (aChar < 128) {
+      lastSeen[aChar] = i1;
+    } else {
+      nonAscii ??= new Map();
+      nonAscii.set(aChar, i1);
+    }
   }
 
   return mat[(aLen + 1) * w + bLen + 1];
@@ -89,5 +104,7 @@ export function damerauLevenshtein(a: string, b: string): number {
  * @returns Similarity score where 1 means identical
  */
 export function damerauLevenshteinNormalized(a: string, b: string): number {
-  return normalize(damerauLevenshtein(a, b), Math.max(a.length, b.length));
+  const left = symbols(a);
+  const right = symbols(b);
+  return normalize(distance(left, right), Math.max(left.length, right.length));
 }
