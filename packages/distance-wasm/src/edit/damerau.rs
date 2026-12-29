@@ -6,12 +6,20 @@
 /// Time: O(m * n), Space: O(m * n)
 
 use crate::utils::normalize;
+use std::collections::HashMap;
 
 pub fn damerau_levenshtein(a: &str, b: &str) -> u32 {
-    let a_bytes = a.as_bytes();
-    let b_bytes = b.as_bytes();
-    let a_len = a_bytes.len();
-    let b_len = b_bytes.len();
+    if a.is_ascii() && b.is_ascii() {
+        return distance(a.as_bytes(), b.as_bytes());
+    }
+    let left: Vec<char> = a.chars().collect();
+    let right: Vec<char> = b.chars().collect();
+    distance(&left, &right)
+}
+
+fn distance<T: Copy + Into<u32>>(a: &[T], b: &[T]) -> u32 {
+    let a_len = a.len();
+    let b_len = b.len();
 
     if a_len == 0 { return b_len as u32; }
     if b_len == 0 { return a_len as u32; }
@@ -34,20 +42,25 @@ pub fn damerau_levenshtein(a: &str, b: &str) -> u32 {
 
     // da[c] = last row (1-indexed) where character c appeared in A
     let mut da = [0usize; 128];
+    let mut non_ascii = HashMap::new();
 
-    for i in 0..a_len {
-        let a_char = a_bytes[i];
+    for (i, &symbol) in a.iter().enumerate() {
+        let a_char = symbol.into();
         let i1 = i + 1; // 1-indexed
 
         // db = last column (1-indexed) where a[i] appeared in B (before current j)
         let mut db = 0usize;
 
-        for j in 0..b_len {
-            let b_char = b_bytes[j];
+        for (j, &symbol) in b.iter().enumerate() {
+            let b_char = symbol.into();
             let j1 = j + 1; // 1-indexed
 
             // k = last row where b[j] appeared in A (1-indexed, 0 if never)
-            let k = if b_char < 128 { da[b_char as usize] } else { 0 };
+            let k = if b_char < 128 {
+                da[b_char as usize]
+            } else {
+                non_ascii.get(&b_char).copied().unwrap_or(0)
+            };
             // l = db = last column where a[i] appeared in B before j (1-indexed, 0 if never)
             let l = db;
 
@@ -69,14 +82,18 @@ pub fn damerau_levenshtein(a: &str, b: &str) -> u32 {
             d[(i1 + 1) * w + (j1 + 1)] = sub.min(ins).min(del).min(trans);
         }
 
-        if a_char < 128 { da[a_char as usize] = i1; }
+        if a_char < 128 {
+            da[a_char as usize] = i1;
+        } else {
+            non_ascii.insert(a_char, i1);
+        }
     }
 
     d[(a_len + 1) * w + (b_len + 1)]
 }
 
 pub fn damerau_levenshtein_normalized(a: &str, b: &str) -> f64 {
-    let max_len = a.len().max(b.len()) as u32;
+    let max_len = a.chars().count().max(b.chars().count()) as u32;
     normalize(damerau_levenshtein(a, b), max_len)
 }
 
@@ -98,6 +115,17 @@ mod tests {
         assert_eq!(damerau_levenshtein("abc", "acb"), 1);
         assert_eq!(damerau_levenshtein("ab", "ba"), 1);
         assert_eq!(damerau_levenshtein("ca", "abc"), 2); // Wikipedia example
+    }
+
+    #[test]
+    fn test_unicode_transpositions() {
+        for (a, b) in [("éa", "aé"), ("éü", "üé"), ("你好", "好你"), ("🦀a", "a🦀")] {
+            assert_eq!(damerau_levenshtein(a, b), 1);
+            assert_eq!(damerau_levenshtein(b, a), 1);
+            assert_eq!(damerau_levenshtein_normalized(a, b), 0.5);
+            assert_eq!(damerau_levenshtein_normalized(b, a), 0.5);
+        }
+        assert_eq!(damerau_levenshtein("éa", "abé"), 2);
     }
 
     #[test]
