@@ -45,11 +45,11 @@
   },
   "devDependencies": {
     "@funish/basis": "0.3.0",
-    "@types/node": "25.9.3",
+    "@types/node": "25.9.13",
     "typescript": "6.0.3",
     "vite-plugin-wasm": "3.6.0",
-    "vite-plus": "0.1.24",
-    "wasm-pack": "0.15.0"
+    "vite-plus": "0.3.3",
+    "wasm-pack": "0.15.2"
   },
-  "packageManager": "pnpm@10.21.0+sha512.da3337267e400fdd3d479a6c68079ac6db01d8ca4f67572083e722775a796788a7a9956613749e000fac20d424b594f7a791a5f4e2e13581c5ef947f26968a40"
+  "packageManager": "pnpm@10.34.11+sha512.bc4e8c2463d446173e639aec3a8182c91c420c54f168438c6b5f1547067a60a62ce7e120965f3c4d2c0d642864b6c883a73eb2cfb3bd6fe69abe2da83606866c"
 }
